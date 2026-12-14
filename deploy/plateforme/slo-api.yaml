@@ -1,0 +1,21 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: slo-api
+spec:
+  groups:
+    - name: slo-api
+      rules:
+        - record: api:taux_erreur:2m
+          expr: |
+            (sum(rate(http_requests_total{namespace="dev", service="api", status=~"5.."}[2m])) or vector(0))
+              /
+            clamp_min(sum(rate(http_requests_total{namespace="dev", service="api"}[2m])), 1e-9)
+        - alert: BudgetErreurApi
+          expr: api:taux_erreur:2m > 14.4 * (1 - 0.99)
+          for: 1m
+          labels:
+            severity: critique
+          annotations:
+            summary: Le budget d'erreur de l'API dev brûle trop vite
+            description: Plus de 14,4 % de réponses 5xx sur deux minutes, pendant au moins une minute.

@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tableau-de-bord-api
+  labels:
+    grafana_dashboard: "1"
+data:
+  api-red.json: |
+    {
+      "uid": "api-red",
+      "title": "API : méthode RED",
+      "description": "Débit, erreurs et latence de l'API en dev et prod.",
+      "tags": ["api", "RED", "SLO"],
+      "schemaVersion": 39,
+      "version": 1,
+      "editable": false,
+      "timezone": "browser",
+      "refresh": "10s",
+      "time": {"from": "now-15m", "to": "now"},
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "Rate : requêtes par seconde",
+          "gridPos": {"h": 9, "w": 8, "x": 0, "y": 0},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{
+            "refId": "A",
+            "expr": "sum by (namespace) (rate(http_requests_total{namespace=~\"dev|prod\", service=\"api\"}[1m]))",
+            "legendFormat": "{{namespace}}"
+          }],
+          "fieldConfig": {"defaults": {"unit": "reqps", "min": 0}, "overrides": []}
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "Errors : part des réponses 5xx",
+          "gridPos": {"h": 9, "w": 8, "x": 8, "y": 0},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{
+            "refId": "A",
+            "expr": "(sum by (namespace) (rate(http_requests_total{namespace=~\"dev|prod\", service=\"api\", status=~\"5..\"}[1m])) or on (namespace) (0 * sum by (namespace) (rate(http_requests_total{namespace=~\"dev|prod\", service=\"api\"}[1m])))) / clamp_min(sum by (namespace) (rate(http_requests_total{namespace=~\"dev|prod\", service=\"api\"}[1m])), 1e-9)",
+            "legendFormat": "{{namespace}}"
+          }],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit", "min": 0, "max": 1,
+              "thresholds": {"mode": "absolute", "steps": [
+                {"color": "green", "value": null},
+                {"color": "orange", "value": 0.01},
+                {"color": "red", "value": 0.144}
+              ]}
+            },
+            "overrides": []
+          }
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "Duration : durée au 95e percentile",
+          "gridPos": {"h": 9, "w": 8, "x": 16, "y": 0},
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [{
+            "refId": "A",
+            "expr": "histogram_quantile(0.95, sum by (le, namespace) (rate(http_request_duration_seconds_bucket{namespace=~\"dev|prod\", service=\"api\"}[1m])))",
+            "legendFormat": "{{namespace}}"
+          }],
+          "fieldConfig": {"defaults": {"unit": "s", "min": 0}, "overrides": []}
+        }
+      ]
+    }
