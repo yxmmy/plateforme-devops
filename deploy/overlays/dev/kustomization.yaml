@@ -7,4 +7,4 @@ resources:
 images:
 - name: api
   newName: ghcr.io/yxmmy/plateforme-devops
-  newTag: "00079854"
+  newTag: ac1ab9ba
